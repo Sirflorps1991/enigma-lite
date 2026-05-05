@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Enigma Lite">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111111">
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Enigma Lite</title>
+<style>
+:root{--bg:#0d0d0d;--panel:#181613;--ink:#f3ead3;--muted:#bba77f;--line:#594225;--hot:#d9aa55;--bad:#7a2d2d;--ok:#315d38}*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}body{padding:14px;max-width:920px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}.title{font-size:28px;font-weight:800;letter-spacing:.2px}.pill{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 9px}.card{background:linear-gradient(180deg,#211910,#14110d);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 10px 30px rgba(0,0,0,.22)}h2{font-size:16px;margin:0 0 10px;color:var(--hot)}label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}select,input,textarea,button{width:100%;font:inherit;border-radius:12px;border:1px solid var(--line);background:#0f0e0c;color:var(--ink);padding:11px}textarea{min-height:120px;resize:vertical;line-height:1.35}button{background:#3a2a15;color:#ffe1a1;font-weight:700;border-color:#76582c}button:active{transform:translateY(1px)}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.tiny{font-size:12px;color:var(--muted);line-height:1.35}.status{padding:9px;border-radius:12px;margin-top:8px;font-size:13px;display:none}.status.ok{display:block;background:#122817;color:#baf0c4}.status.bad{display:block;background:#341313;color:#ffc1c1}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.out{white-space:pre-wrap;word-break:break-word;background:#0f0e0c;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:90px}.compact{padding:9px}.hide{display:none}@media(max-width:620px){body{padding:10px}.title{font-size:24px}.grid,.grid2{grid-template-columns:1fr}.row{flex-direction:column}.card{border-radius:14px;padding:12px}}
+</style>
+</head>
+<body>
+<div class="top"><div class="title">Enigma Lite</div><div class="pill">standalone HTML</div></div>
+
+<div class="card">
+  <h2>Message</h2>
+  <div class="grid2">
+    <div><label>From</label><input id="from" placeholder="MPI"></div>
+    <div><label>To</label><input id="to" placeholder="TRPI"></div>
+  </div>
+  <label>Text</label><textarea id="input" placeholder="Type plain text to encode, or cipher text to decode..."></textarea>
+  <div class="row" style="margin-top:8px">
+    <button id="encodeBtn">Encode / Decode</button>
+    <button id="copyBtn">Copy Output</button>
+  </div>
+  <label>Output</label><div id="output" class="out mono"></div>
+</div>
+
+<div class="card">
+  <h2>Machine Settings</h2>
+  <div class="grid">
+    <div><label>Rotor Left</label><select id="rotorL"></select></div>
+    <div><label>Rotor Middle</label><select id="rotorM"></select></div>
+    <div><label>Rotor Right</label><select id="rotorR"></select></div>
+  </div>
+  <div class="grid">
+    <div><label>Ring Left</label><select id="ringL"></select></div>
+    <div><label>Ring Middle</label><select id="ringM"></select></div>
+    <div><label>Ring Right</label><select id="ringR"></select></div>
+  </div>
+  <div class="grid">
+    <div><label>Start Left</label><select id="posL"></select></div>
+    <div><label>Start Middle</label><select id="posM"></select></div>
+    <div><label>Start Right</label><select id="posR"></select></div>
+  </div>
+  <div class="grid2">
+    <div><label>Reflector</label><select id="reflector"></select></div>
+    <div><label>Plugboard pairs</label><input id="plugboard" placeholder="AB CD EF"></div>
+  </div>
+  <p class="tiny">Same settings encode and decode. For plugboard, use pairs like <span class="mono">AB CD EF</span>. Leave blank for none.</p>
+</div>
+
+<div class="card">
+  <h2>Send / Load with ntfy</h2>
+  <label>ntfy topic</label><input id="topic" placeholder="your-long-secret-topic">
+  <div class="row" style="margin-top:8px">
+    <button id="sendBtn">Send Output</button>
+    <button id="loadBtn">Load Latest</button>
+  </div>
+  <div id="status" class="status"></div>
+  <p class="tiny">Uses <span class="mono">ntfy.sh</span>. Topics are public unless you run/authenticate your own ntfy server. Use a long obscure topic.</p>
+</div>
+
+<div class="card">
+  <h2>Install-ish on iPhone/iPad</h2>
+  <p class="tiny">Open this page in Safari from an HTTPS address, then Share → Add to Home Screen. After first load, this app works offline. Send/Load uses ntfy and only works when internet is available.</p>
+</div>
+
+<script>
+const ABC="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const ROTORS={
+ I:{w:"EKMFLGDQVZNTOWYHXUSPAIBRCJ",n:"Q"},
+ II:{w:"AJDKSIRUXBLHWTMCQGZNPYFVOE",n:"E"},
+ III:{w:"BDFHJLCPRTXVZNYEIWGAKMUSQO",n:"V"},
+ IV:{w:"ESOVPZJAYQUIRHXLNFTGKDCMWB",n:"J"},
+ V:{w:"VZBRGITYUPSDNHLXAWMJQOFECK",n:"Z"},
+ VI:{w:"JPGVOUMFYQBENHZRDKASXLICTW",n:"ZM"},
+ VII:{w:"NZJHGRCXMYSWBOUFAIVLPEKQDT",n:"ZM"},
+ VIII:{w:"FKQHTLXOCBJSPDZRAMEWNIUYGV",n:"ZM"}
+};
+const REFS={B:"YRUHQSLDPXNGOKMIEBFZCWVJAT",C:"FVPJIAOYEDRZXWGCTKUQSBNMHL"};
+const $=id=>document.getElementById(id);
+function fillSelect(id, vals, selected){const el=$(id); el.innerHTML=""; vals.forEach(v=>{let o=document.createElement('option');o.value=v;o.textContent=v;el.appendChild(o)}); if(selected) el.value=selected;}
+function init(){
+ fillSelect('rotorL',Object.keys(ROTORS),'I'); fillSelect('rotorM',Object.keys(ROTORS),'II'); fillSelect('rotorR',Object.keys(ROTORS),'III');
+ const nums=Array.from({length:26},(_,i)=>String(i+1).padStart(2,'0')); ['ringL','ringM','ringR'].forEach(id=>fillSelect(id,nums,'01'));
+ const letters=ABC.split(''); ['posL','posM','posR'].forEach(id=>fillSelect(id,letters,'A'));
+ fillSelect('reflector',Object.keys(REFS),'B');
+ loadSettings(); encodeNow();
+}
+function saveSettings(){['from','to','topic','rotorL','rotorM','rotorR','ringL','ringM','ringR','posL','posM','posR','reflector','plugboard'].forEach(id=>localStorage.setItem('el_'+id,$(id).value));}
+function loadSettings(){['from','to','topic','rotorL','rotorM','rotorR','ringL','ringM','ringR','posL','posM','posR','reflector','plugboard'].forEach(id=>{let v=localStorage.getItem('el_'+id); if(v!==null && $(id)) $(id).value=v;});}
+function mod(n){return ((n%26)+26)%26}
+function plugMap(str){let map={}; ABC.split('').forEach(c=>map[c]=c); (str.toUpperCase().match(/[A-Z]{2}/g)||[]).forEach(p=>{let a=p[0],b=p[1]; map[a]=b; map[b]=a;}); return map;}
+function passRotor(ch, rotorName, pos, ring, rev=false){let r=ROTORS[rotorName].w; let i=ABC.indexOf(ch); let shifted=mod(i+pos-ring); let wired;if(!rev){wired=ABC.indexOf(r[shifted]);}else{wired=r.indexOf(ABC[shifted]);} return ABC[mod(wired-pos+ring)];}
+function atNotch(rotorName,pos){return ROTORS[rotorName].n.includes(ABC[pos]);}
+function encodeNow(){saveSettings(); let L=$('rotorL').value,M=$('rotorM').value,R=$('rotorR').value; let pL=ABC.indexOf($('posL').value),pM=ABC.indexOf($('posM').value),pR=ABC.indexOf($('posR').value); let rL=+$('ringL').value-1,rM=+$('ringM').value-1,rR=+$('ringR').value-1; let ref=REFS[$('reflector').value]; let pm=plugMap($('plugboard').value); let out="";
+ for(const raw of $('input').value.toUpperCase()){
+  if(!ABC.includes(raw)){ if(raw===' '||raw==='\n') out+=raw; continue; }
+  if(atNotch(M,pM)){pL=mod(pL+1);pM=mod(pM+1);} else if(atNotch(R,pR)){pM=mod(pM+1);} pR=mod(pR+1);
+  let c=pm[raw]; c=passRotor(c,R,pR,rR); c=passRotor(c,M,pM,rM); c=passRotor(c,L,pL,rL); c=ref[ABC.indexOf(c)]; c=passRotor(c,L,pL,rL,true); c=passRotor(c,M,pM,rM,true); c=passRotor(c,R,pR,rR,true); c=pm[c]; out+=c;
+ }
+ $('output').textContent=out;
+}
+function status(msg,ok=true){let s=$('status');s.textContent=msg;s.className='status '+(ok?'ok':'bad');}
+async function sendNtfy(){encodeNow(); let topic=$('topic').value.trim(); if(!topic) return status('Add a ntfy topic first.',false); let body=JSON.stringify({from:$('from').value,to:$('to').value,at:new Date().toISOString(),settings:{rotors:[$('rotorL').value,$('rotorM').value,$('rotorR').value],rings:[$('ringL').value,$('ringM').value,$('ringR').value],start:[$('posL').value,$('posM').value,$('posR').value].join(''),reflector:$('reflector').value,plugboard:$('plugboard').value},message:$('output').textContent});
+ try{let r=await fetch('https://ntfy.sh/'+encodeURIComponent(topic),{method:'POST',headers:{Title:'Enigma Lite',Tags:'lock'},body}); status(r.ok?'Sent.':'Send failed: '+r.status,r.ok);}catch(e){status('Send failed: '+e.message,false)}
+}
+async function loadNtfy(){let topic=$('topic').value.trim(); if(!topic) return status('Add a ntfy topic first.',false); try{let r=await fetch('https://ntfy.sh/'+encodeURIComponent(topic)+'/json?poll=1'); let txt=await r.text(); let lines=txt.trim().split('\n').filter(Boolean); let latest=null; for(let i=lines.length-1;i>=0;i--){let j=JSON.parse(lines[i]); if(j.message){latest=j;break;}} if(!latest) return status('No messages found.',false); let m=latest.message; try{let obj=JSON.parse(m); $('from').value=obj.from||''; $('to').value=obj.to||''; $('input').value=obj.message||m;}catch{ $('input').value=m;} encodeNow(); status('Loaded latest message.'); }catch(e){status('Load failed: '+e.message,false)}
+}
+document.addEventListener('DOMContentLoaded',()=>{init(); document.querySelectorAll('select,input').forEach(e=>e.addEventListener('change',encodeNow)); $('input').addEventListener('input',encodeNow); $('encodeBtn').onclick=encodeNow; $('copyBtn').onclick=async()=>{await navigator.clipboard.writeText($('output').textContent); status('Copied output.');}; $('sendBtn').onclick=sendNtfy; $('loadBtn').onclick=loadNtfy;});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.log('Service worker registration failed', err));
+  });
+}
+</script>
+</body>
+</html>
